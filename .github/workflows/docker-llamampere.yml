@@ -14,6 +14,10 @@ on:
         description: 'CMAKE_CUDA_ARCHITECTURES (86 = RTX 30-series, "80;86" adds A100)'
         required: true
         default: '86'
+      cpu_isa:
+        description: 'ggml-cpu ISA baseline (avx2 = default; x86-64-v2 for pre-Haswell CPUs)'
+        required: true
+        default: 'avx2'
       push:
         description: 'Publish the image to ghcr.io'
         type: boolean
@@ -24,7 +28,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: docker-llamampere-${{ inputs.ref }}
+  group: docker-llamampere-${{ inputs.ref }}-${{ inputs.cpu_isa }}
   cancel-in-progress: false
 
 jobs:
@@ -50,8 +54,10 @@ jobs:
           owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           ref_tag=$(echo "${{ inputs.ref }}" | tr '/' '-' | tr -c 'A-Za-z0-9._\n-' '-')
           image=ghcr.io/${owner}/llamampere
+          tag_suffix=""
+          if [ "${{ inputs.cpu_isa }}" != "avx2" ]; then tag_suffix="-${{ inputs.cpu_isa }}"; fi
           echo "image=${image}" >> "$GITHUB_OUTPUT"
-          echo "tags=${image}:server-cuda12-${ref_tag}" >> "$GITHUB_OUTPUT"
+          echo "tags=${image}:server-cuda12-${ref_tag}${tag_suffix}" >> "$GITHUB_OUTPUT"
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
@@ -74,6 +80,7 @@ jobs:
           target: server
           build-args: |
             CUDA_ARCH=${{ inputs.cuda_arch }}
+            CPU_ISA=${{ inputs.cpu_isa }}
             BUILD_JOBS=4
             APP_VERSION=${{ inputs.ref }}
             APP_REVISION=${{ steps.meta.outputs.revision }}
