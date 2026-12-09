@@ -19,6 +19,9 @@ on:
         description: 'Publish the image to ghcr.io'
         type: boolean
         default: false
+  # TEMP (fork-only, master alias branch): first run to get this workflow indexed on the fork
+  push:
+    branches: [master]
 
 permissions:
   contents: read
